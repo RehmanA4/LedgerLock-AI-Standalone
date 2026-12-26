@@ -1,0 +1,22 @@
+# Optional paid deployment. Do not apply this Blueprint for the zero-cost demo.
+services:
+  - type: web
+    runtime: docker
+    name: ledgerlock-ai-persistent
+    plan: starter
+    numInstances: 1
+    autoDeployTrigger: "off"
+    healthCheckPath: /readyz
+    disk:
+      name: ledgerlock-sqlite
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: LEDGERLOCK_BUILD_TARGET
+        value: production
+      - key: LEDGERLOCK_ALLOWED_HOSTS
+        sync: false
+      - key: LEDGERLOCK_ENABLE_LIVE
+        value: "0"
+      - key: LEDGERLOCK_DB
+        value: /var/data/ledgerlock/investigations.sqlite

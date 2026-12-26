@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>LedgerLock AI | Investigation Console</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/shield.svg">
+  <link rel="stylesheet" href="/assets/dashboard.css">
+  <script type="module" src="/assets/dashboard.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to investigation</a>
+  <aside class="sidebar">
+    <div class="brand"><img src="/assets/shield.svg" alt="" width="44" height="44"><div><b>LedgerLock <span>AI</span></b><small>Investigation Console</small></div></div>
+    <p class="tagline">Trust the evidence. Not the invoice.</p>
+    <nav class="rail" aria-label="Investigation views">
+      <p class="rail-label">Investigation</p>
+      <button data-view="graph" aria-current="page"><svg aria-hidden="true"><use href="/assets/icons.svg#network"/></svg><span>Network graph</span></button>
+      <button data-view="evidence"><svg aria-hidden="true"><use href="/assets/icons.svg#evidence"/></svg><span>Evidence explorer</span></button>
+      <button data-view="timeline"><svg aria-hidden="true"><use href="/assets/icons.svg#activity"/></svg><span>Run timeline</span></button>
+      <button data-view="review"><svg aria-hidden="true"><use href="/assets/icons.svg#review"/></svg><span>Verification</span><i id="nav-review" hidden></i></button>
+    </nav>
+    <details class="rail-cases" open>
+      <summary>Case history</summary>
+      <div id="recent" class="recent"></div>
+    </details>
+    <div class="rail-footer"><svg aria-hidden="true"><use href="/assets/icons.svg#lock"/></svg><div><b>Synthetic workspace</b><small>Isolated demo session</small></div></div>
+  </aside>
+  <main id="main">
+    <div class="topline"><span>Investigation workspace</span><div class="top-status"><span class="pill synthetic"><i></i>Synthetic data</span><span id="health" class="health" role="status">Connecting…</span></div></div>
+    <header class="heading">
+      <div><h1>Fraud investigations</h1><p>Autonomous Financial Fraud Network Investigator</p></div>
+      <form id="start-form" class="controls">
+        <div><label for="scenario">Synthetic scenario</label><select id="scenario" required disabled><option>Loading scenarios…</option></select></div>
+        <div><label for="mode">Execution mode</label><select id="mode" aria-describedby="provider-status"><option value="deterministic">Deterministic demo</option><option value="live_ai" disabled>Live AI</option></select></div>
+        <button id="start-run" class="primary" type="submit" disabled><svg aria-hidden="true"><use href="/assets/icons.svg#play"/></svg><span>Run investigation</span></button>
+      </form>
+    </header>
+    <p id="message" class="message" role="alert" hidden></p>
+    <section class="overview" aria-labelledby="case-outcome">
+      <div class="case-emblem" id="case-emblem"><svg aria-hidden="true"><use href="/assets/icons.svg#network"/></svg></div>
+      <div class="outcome">
+        <span class="eyebrow" id="case-label">Case overview</span>
+        <h2 id="case-outcome">Ready to investigate</h2>
+        <p id="case-description">Trace beneficiary changes across suppliers, invoices and communications.</p>
+      </div>
+      <div class="case-metadata" aria-live="polite">
+        <span id="run-status" class="pill">Awaiting a run</span>
+        <span id="run-mode" class="mode-label">Deterministic demo</span>
+        <span id="provider-status" class="muted">Checking provider…</span>
+      </div>
+    </section>
+    <section class="metrics" aria-label="Investigation totals">
+      <div><span class="metric-icon blue"><svg aria-hidden="true"><use href="/assets/icons.svg#supplier"/></svg></span><div><span>Suppliers</span><strong id="metric-suppliers">—</strong></div></div>
+      <div><span class="metric-icon blue"><svg aria-hidden="true"><use href="/assets/icons.svg#evidence"/></svg></span><div><span>Evidence records</span><strong id="metric-evidence">—</strong></div></div>
+      <div><span class="metric-icon amber"><svg aria-hidden="true"><use href="/assets/icons.svg#finding"/></svg></span><div><span>Findings</span><strong id="metric-findings">—</strong></div></div>
+      <div><span class="metric-icon mint"><svg aria-hidden="true"><use href="/assets/icons.svg#review"/></svg></span><div><span>Pending verification</span><strong id="metric-review">—</strong></div></div>
+    </section>
+    <div class="workspace" id="workspace">
+      <section class="panel content" aria-labelledby="panel-title">
+        <header class="panel-head"><div><h2 id="panel-title">Network graph</h2><p id="panel-description">Explore how entities are connected by case evidence.</p></div><span id="panel-count" class="pill" hidden></span></header>
+        <div id="graph-view">
+          <div class="graph-toolbar">
+            <div class="filters" id="entity-filters" aria-label="Entity type filters"></div>
+            <div class="zoom-tools" aria-label="Graph viewport controls">
+              <button id="zoom-out" class="icon-button" title="Zoom out" aria-label="Zoom out"><svg aria-hidden="true"><use href="/assets/icons.svg#minus"/></svg></button>
+              <button id="zoom-in" class="icon-button" title="Zoom in" aria-label="Zoom in"><svg aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg></button>
+              <button id="fit-graph" class="icon-button" title="Fit to screen" aria-label="Fit to screen"><svg aria-hidden="true"><use href="/assets/icons.svg#fit"/></svg></button>
+              <button id="reset-graph" class="icon-button" title="Reset view" aria-label="Reset view"><svg aria-hidden="true"><use href="/assets/icons.svg#reset"/></svg></button>
+            </div>
+          </div>
+          <div id="graph" class="graph">
+            <svg id="network" viewBox="0 0 900 490" tabindex="0" role="group" aria-label="Investigation relationship graph. Drag to pan or use the arrow keys.">
+              <defs>
+                <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" viewBox="0 0 8 6"><path d="M0 0 L8 3 L0 6 Z"/></marker>
+              </defs>
+              <g id="graph-world"><g id="graph-edges"></g><g id="graph-nodes"></g></g>
+            </svg>
+            <div id="graph-empty" class="empty graph-empty"><svg aria-hidden="true"><use href="/assets/icons.svg#network"/></svg><b>Start an investigation</b><p>Evidence-linked entities will appear here.</p></div>
+            <span id="zoom-level" class="zoom-level" hidden></span>
+          </div>
+          <div class="graph-footer"><span title="Directly supported by a collected source record"><i class="edge-observed"></i> Observed</span><span title="An evidence-backed interpretation, not a fraud verdict"><i class="edge-inferred"></i> Inferred</span><span class="graph-hint">Drag to pan</span></div>
+          <details id="edge-list" class="edge-list"><summary>Browse relationships</summary><div id="relationships"></div></details>
+        </div>
+        <div id="evidence-tools" class="evidence-tools" hidden>
+          <label><span class="sr-only">Search evidence</span><svg aria-hidden="true"><use href="/assets/icons.svg#search"/></svg><input id="evidence-search" type="search" placeholder="Search evidence and findings"></label>
+          <label><span class="sr-only">Evidence type</span><select id="evidence-type"><option value="all">All evidence types</option></select></label>
+        </div>
+        <div id="list-view" class="list-view" hidden></div>
+      </section>
+      <aside class="panel inspector" aria-labelledby="inspector-title">
+        <header class="panel-head"><div><h2 id="inspector-title">Case intelligence</h2><p id="inspector-subtitle">Evidence and next steps</p></div><svg class="panel-icon" aria-hidden="true"><use href="/assets/icons.svg#finding"/></svg></header>
+        <div id="inspector-body" class="inspector-body"></div>
+      </aside>
+    </div>
+    <footer class="footnote"><span>LedgerLock AI · Synthetic investigation workspace</span><a href="/openapi.json">API schema ↗</a></footer>
+  </main>
+  <dialog id="record-drawer" aria-labelledby="drawer-title">
+    <div class="drawer-header"><div><span class="eyebrow" id="drawer-type">Source record</span><h2 id="drawer-title">Evidence</h2></div><form method="dialog"><button class="icon-button" aria-label="Close source record" autofocus><svg aria-hidden="true"><use href="/assets/icons.svg#close"/></svg></button></form></div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </dialog>
+</body>
+</html>

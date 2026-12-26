@@ -1,0 +1,32 @@
+[project]
+name = "ledgerlock-ai"
+version = "0.1.0"
+description = "Evidence-backed investigation of synthetic financial fraud networks"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE", "ATTRIBUTION.md"]
+dependencies = [
+  "fastapi==0.165.0",
+  "httpx==0.29.0",
+  "openai==3.60.0",
+  "pydantic==2.14.4",
+  "starlette==1.10.0",
+  "uvicorn==0.55.0",
+]
+
+[project.scripts]
+ledgerlock = "ledgerlock.serve:main"
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ledgerlock"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

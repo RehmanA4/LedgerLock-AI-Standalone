@@ -1,0 +1,12 @@
+services:
+  - type: web
+    runtime: docker
+    name: ledgerlock-ai-free
+    plan: free
+    autoDeployTrigger: "off"
+    healthCheckPath: /readyz
+    envVars:
+      - key: LEDGERLOCK_BUILD_TARGET
+        value: render-free
+      - key: LEDGERLOCK_ENABLE_LIVE
+        value: "0"
