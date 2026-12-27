@@ -94,7 +94,9 @@ class ProductionBoundary:
                 headers["Strict-Transport-Security"] = "max-age=31536000"
                 headers["X-Content-Type-Options"] = "nosniff"
                 headers["X-Frame-Options"] = "DENY"
-                headers["Referrer-Policy"] = "no-referrer"
+                # no-referrer makes a browser serialize Origin as null for navigation form POSTs.
+                operator_form = scope["method"] == "GET" and scope["path"] == "/operator" and event["status"] == 200
+                headers["Referrer-Policy"] = "same-origin" if operator_form else "no-referrer"
                 headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
                 headers["Cross-Origin-Resource-Policy"] = "same-origin"
             await send(event)

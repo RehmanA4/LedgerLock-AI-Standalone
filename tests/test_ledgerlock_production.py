@@ -126,6 +126,43 @@ def test_live_requires_operator_cookie_and_token_throughout(production, monkeypa
         assert browser.post("/api/investigations", json=body, headers=owner).status_code == 403
 
 
+def test_operator_form_preserves_https_origin_behind_tls_proxy(production, monkeypatch):
+    enable_live(monkeypatch)
+    # Render serves HTTPS to browsers and forwards HTTP with the public Host to Uvicorn.
+    with TestClient(api.create_app(production), base_url=f"http://{HOST}") as browser:
+        page = browser.get("/operator", headers={"X-Forwarded-Proto": "https"})
+        assert page.status_code == 200
+        assert page.headers["referrer-policy"] == "same-origin"
+        assert "form-action 'self'" in page.headers["content-security-policy"]
+        assert browser.get("/").headers["referrer-policy"] == "no-referrer"
+
+        response = browser.post("/operator", data={"code": CODE},
+                                headers={"Origin": ORIGIN, "X-Forwarded-Proto": "https"},
+                                follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers["location"] == "/"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert all(flag in response.headers["set-cookie"] for flag in (OPERATOR_COOKIE, "Secure", "HttpOnly",
+                                                                         "SameSite=strict", "Path=/"))
+
+        forwarded = {"Origin": ORIGIN, "Host": "untrusted.test", "X-Forwarded-Host": HOST}
+        assert browser.post("/operator", data={"code": CODE}, headers=forwarded).status_code == 400
+
+
+@pytest.mark.parametrize("path", ("/operator", "/operator/logout"))
+@pytest.mark.parametrize("origin", (None, "null", "https://other.test", f"http://{HOST}"))
+def test_operator_forms_reject_untrusted_or_opaque_origins(production, monkeypatch, path, origin):
+    enable_live(monkeypatch)
+    headers = {"X-Forwarded-Host": "other.test", "X-Forwarded-Proto": "https"}
+    if origin is not None:
+        headers["Origin"] = origin
+    with client(production) as browser:
+        response = browser.post(path, data={"code": CODE}, headers=headers, follow_redirects=False)
+        assert response.status_code == 403
+        assert response.json() == {"detail": "origin is not authorized"}
+        assert "set-cookie" not in response.headers
+
+
 def test_live_provider_failure_is_reported_without_fallback(production, monkeypatch):
     enable_live(monkeypatch)
     monkeypatch.setattr(api, "LiveProvider", lambda cfg: LiveProvider(cfg, transport=httpx.MockTransport(
