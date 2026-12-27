@@ -14,7 +14,8 @@
 </p>
 
 <p align="center">
-  <a href="#run-the-demo-locally">Run the demo</a> ·
+  <a href="https://ledgerlock-ai-free.onrender.com">Open the live deployment</a> ·
+  <a href="#run-the-demo-locally">Run locally</a> ·
   <a href="docs/JUDGE_GUIDE.md">Judge walkthrough</a> ·
   <a href="#verified-results">Verified results</a> ·
   <a href="docs/DEPLOYMENT.md">Deployment</a>
@@ -65,7 +66,7 @@ flowchart LR
     Decide -->|No| Result["Return a supported outcome or an incomplete case"]
 ```
 
-Protected live execution supports **NVIDIA Nemotron 3.5 Lightning through NVIDIA NIM** using the OpenAI-compatible adapter. The model chooses which scoped tool to call next based on the evidence it sees. The server enforces case ownership, tool permissions, request budgets, and execution deadlines. For public deployments, starting Live AI requires an operator invite. The deterministic demo needs no provider credentials.
+Protected live execution supports **NVIDIA Nemotron 3.5 Lightning through NVIDIA NIM** using the OpenAI-compatible adapter. The model chooses which scoped tool to call next based on the evidence it sees. The server enforces case ownership, tool permissions, request budgets, and execution deadlines.
 
 ```mermaid
 flowchart TD
@@ -79,9 +80,13 @@ flowchart TD
     Task --> Outcome["Reviewer records a simulated outcome"]
 ```
 
-Live tool calling and operator authorization were covered by standalone tests using **mocked provider transport**. An authenticated NVIDIA run was not performed during standalone verification. The [protected live setup](docs/DEPLOYMENT.md#protected-live-ai) includes the command for an authenticated smoke test.
-
 ## Verified results
+
+### Authenticated hosted investigation
+
+In the run reported by the project operator, **NVIDIA Nemotron completed an authenticated investigation on Render in 74.7 seconds**. The case contained **12 evidence records**, **6 findings**, **2 suppliers**, and **1 human verification task**.
+
+### Standalone verification
 
 The standalone deterministic runs produced the following case outcomes.
 
@@ -91,7 +96,7 @@ The standalone deterministic runs produced the following case outcomes.
 | **B · Documented shared arrangement** | An approved arrangement explains the shared beneficiary. | 9 | 2 | 0 |
 | **C · Inconclusive beneficiary change** | The beneficiary change remains unresolved. Human review required. | 6 | 3 | 1 |
 
-**61 standalone tests passed.** A fresh Edge run also verified all three scenarios, including graph interactions, evidence inspection, the timeline, review persistence, and the mobile layout.
+**70 regression tests passed.** The standalone suite exercises live tool calling and operator authorization with mocked provider transport. A fresh Edge run also verified all three deterministic scenarios, including graph interactions, evidence inspection, the timeline, review persistence, and the mobile layout.
 
 | Local Docker smoke test | Peak container memory | Verified behavior |
 | --- | ---: | --- |
@@ -119,9 +124,11 @@ uv run --locked pytest
 
 ## Deployment and limits
 
-The [deployment guide](docs/DEPLOYMENT.md) covers the ₹0 Render Free demo, persistent Docker installation, operator access, and publishing. Render Free can cold-start after idle time. Its ephemeral SQLite database can lose cases, sessions, reviews, and local live quotas when the instance is replaced. The persistent image requires a mounted volume.
+The hosted dashboard provides a public **Deterministic demo** with no operator sign-in or provider credential required. To run **Live AI**, an authorized operator signs in at the [HTTPS operator page](https://ledgerlock-ai-free.onrender.com/operator) with a private invite, then opens the dashboard and selects **Live AI**. The server requires both a secure operator session and ownership of the investigation session. The NVIDIA credential stays in the host's secret settings.
 
-Use the public deterministic mode for a zero-cost demo. Enable Live AI only if your provider entitlement guarantees no charges, and store credentials in the host's secret settings.
+Render Free spins down after 15 minutes of inactivity and can take about a minute to wake. Spin-downs, restarts, and redeploys can clear the ephemeral SQLite database, including cases, sessions, reviews, and local live quotas. An interrupted investigation cannot resume if its database is lost. The persistent image requires a mounted volume. [Render Free limits](https://render.com/docs/free)
+
+The [deployment guide](docs/DEPLOYMENT.md) covers the ₹0 Render Free demo, persistent Docker installation, and publishing. The [protected live setup](docs/DEPLOYMENT.md#protected-live-ai) includes the authenticated smoke command. For a zero-cost demo, enable Live AI only if your provider entitlement guarantees no charges.
 
 [Architecture](docs/ARCHITECTURE.md) · [Security model](docs/SECURITY.md) · [Judge guide](docs/JUDGE_GUIDE.md)
 
