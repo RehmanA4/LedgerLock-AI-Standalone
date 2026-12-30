@@ -1,8 +1,8 @@
-# Judge guide
+# Investigation guide
 
-Open the dashboard and choose **Deterministic demo**. No model credential or operator sign-in is needed. A Render Free instance can take about a minute to wake. The source records and all reviewer actions are synthetic.
+Open the [hosted dashboard](https://ledgerlock-ai-free.onrender.com) or [start a local instance](../README.md#quickstart). Choose **Deterministic demo** to investigate synthetic records without a model credential or operator sign-in. All reviewer actions are simulated.
 
-## A three-minute walkthrough
+## Investigate a case
 
 1. **Run scenario A.** The graph highlights the unverified shared beneficiary. Select the beneficiary to see the linked invoices. Select the dashed supplier relationship to inspect the evidence supporting the inference. The disposition is potential coordination and the case asks for human review.
 2. **Open Evidence Explorer.** Compare the original source record with the derived finding. Try the evidence-type filter, then open a cited invoice or change record. In **Run Timeline**, see the actual tools used, their outcomes, and any collected evidence.
@@ -24,4 +24,4 @@ Open the dashboard and choose **Deterministic demo**. No model credential or ope
 
 [Mobile dashboard captured during scenario C](screenshots/mobile.png)
 
-For a protected live demonstration, request an operator invite from the host and open `/operator` over HTTPS. Live AI is actual external inference when the host enables it. The deterministic timeline is explicitly labeled and remains available without an invite. [Live setup and replayable local checks](DEPLOYMENT.md)
+For protected live execution, request an operator invite from the deployment administrator and open `/operator` over HTTPS. The dashboard labels the selected execution mode. Live AI calls an external model when enabled by the administrator. [Live setup and browser verification](DEPLOYMENT.md#protected-live-ai)

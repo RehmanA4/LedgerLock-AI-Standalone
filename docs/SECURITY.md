@@ -14,6 +14,6 @@ LedgerLock AI runs on bundled synthetic records. Its public surface has no bank 
 
 Local HTTP development binds to loopback. Its optional live flag supports local provider debugging. Deploy public services through the production entry point and TLS. Never expose the local development command on a public interface.
 
-The design is a single-instance synthetic demonstration. Rate buckets can be shared by users behind the same proxy. Operator access uses a shared high-entropy invite. It does not establish supplier identity or confirm fraud. On Render Free, a fresh filesystem clears cases, sessions, and the app's rolling live quota. Keep live disabled for public judging unless provider charges are independently bounded at zero. [Deploy and configure operator access](DEPLOYMENT.md)
+The design is a single-instance synthetic investigation service. Rate buckets can be shared by users behind the same proxy. Operator access uses a shared high-entropy invite. Case outcomes support simulated review and do not establish supplier identity or confirm fraud. On Render Free, a fresh filesystem clears cases, sessions, and the app's rolling live quota. Keep live execution disabled on publicly accessible demo instances unless provider use and cost are independently bounded. [Deploy and configure operator access](DEPLOYMENT.md)
 
 Report a security issue privately to the repository maintainer. Include the affected release and a safe reproduction. Keep credentials and financial records out of the report.

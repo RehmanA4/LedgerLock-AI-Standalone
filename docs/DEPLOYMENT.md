@@ -1,10 +1,10 @@
 # Deployment and verification
 
-## Render Free submission
+## Render Free demo
 
-Use a payment-method-free Render workspace for the ₹0 submission. The root [Blueprint](../render.yaml) creates one Free Docker web service, uses `/readyz`, disables automatic redeploy, and declares no disk or additional resource. Render sets `PORT` and terminates HTTPS. The image binds in the container and uses the exact `RENDER_EXTERNAL_HOSTNAME` as its default trusted host. [Render Free restrictions](https://render.com/docs/free)
+The root [Blueprint](../render.yaml) creates one Free Docker web service, uses `/readyz`, disables automatic redeploy, and declares no disk or additional resource. Render sets `PORT` and terminates HTTPS. The image binds in the container and uses the exact `RENDER_EXTERNAL_HOSTNAME` as its default trusted host. [Render Free restrictions](https://render.com/docs/free)
 
-1. Publish the branch to your own repository using the instructions below. Connect that repository to the [Render Dashboard](https://dashboard.render.com/) and create a Blueprint from `render.yaml`. On the review screen, verify the plan is **Free** and only one web service is proposed.
+1. Connect a repository containing this project to the [Render Dashboard](https://dashboard.render.com/) and create a Blueprint from `render.yaml`. On the review screen, verify the plan is **Free** and only one web service is proposed.
 2. If configuring it manually, select **Docker**, **Free**, and the repository's `main` branch. Set `LEDGERLOCK_BUILD_TARGET=render-free` and `LEDGERLOCK_ENABLE_LIVE=0`, leave the Docker command and disk unset, set `/readyz` as the health path, and turn automatic deploys off. Add `LEDGERLOCK_ALLOWED_HOSTS` only for an exact hostname override, including any custom domain used for health checks.
 3. Wait for the service to be live. Paste the actual assigned HTTPS origin into the commands and confirm the public capabilities. Run the three deterministic fixtures in a fresh browser session.
 
@@ -12,14 +12,14 @@ Use a payment-method-free Render workspace for the ₹0 submission. The root [Bl
 $App = 'https://ACTUAL-HOST.onrender.com'
 if ((Invoke-RestMethod "$App/healthz").status -ne 'ok') { throw 'Health probe failed' }
 if ((Invoke-RestMethod "$App/readyz").status -ne 'ready') { throw 'Service is not ready' }
-if ((Invoke-RestMethod "$App/api/capabilities").live_ai -ne $false) { throw 'Live must be off for judges' }
+if ((Invoke-RestMethod "$App/api/capabilities").live_ai -ne $false) { throw 'Public demo must use deterministic mode' }
 ```
 
-Render Free can sleep after 15 minutes of inactivity. Cold starts can take about a minute. Instance replacement can discard SQLite, including reviews, sessions, and the app's local live quota. Start a new case if the judge session expires or an ephemeral instance disappears. Keep live disabled to avoid provider charges. A free service still has workspace build and bandwidth allowances. [Render cold starts and cost limits](https://render.com/docs/free)
+Render Free can sleep after 15 minutes of inactivity. Cold starts can take about a minute. Instance replacement can discard SQLite, including reviews, sessions, and the app's local live quota. Start a new case if your session expires or the instance loses its database. Keep live execution disabled on public demo instances to avoid provider charges. A free service still has workspace build and bandwidth allowances. [Render cold starts and cost limits](https://render.com/docs/free)
 
 ## Persistent production
 
-The default image requires `/var/data` at startup and drops to UID/GID `10001`. Mount durable storage for `/var/data/ledgerlock/investigations.sqlite`. Use a single instance and worker. The optional [persistent Blueprint](../deploy/render-persistent.yaml) is for an approved paid deployment. It is outside the ₹0 submission.
+The default image requires `/var/data` at startup and drops to UID/GID `10001`. Mount durable storage for `/var/data/ledgerlock/investigations.sqlite`. Use a single instance and worker. The optional [persistent Render Blueprint](../deploy/render-persistent.yaml) provisions a paid service and disk.
 
 ```powershell
 docker build --load --tag ledgerlock-ai:production .
@@ -51,7 +51,7 @@ For hosted operator access, set those variables in the hosting settings, put the
 uv run --locked python -c 'import hashlib,secrets; code=secrets.token_urlsafe(32); print("Operator code",code); print("Digest",hashlib.sha256(code.encode()).hexdigest())'
 ```
 
-Store the digest as `LEDGERLOCK_OPERATOR_CODE_SHA256` and then set `LEDGERLOCK_ENABLE_LIVE=1`. Share only the private invite with authorized judges. They sign in at `/operator` over HTTPS and then open the dashboard. The operator cookie does not replace case ownership. The provider is charged according to your own account terms. [NVIDIA NIM API](https://docs.api.nvidia.com/nim/reference/llm-apis)
+Store the digest as `LEDGERLOCK_OPERATOR_CODE_SHA256` and then set `LEDGERLOCK_ENABLE_LIVE=1`. Share the private invite only with authorized operators. Operators sign in at `/operator` over HTTPS and then open the dashboard. Live execution requires both the operator cookie and an owned case session. Provider usage is subject to your account terms. [NVIDIA NIM API](https://docs.api.nvidia.com/nim/reference/llm-apis)
 
 ## Local Render image and browser verification
 
@@ -73,18 +73,3 @@ node scripts/browser_smoke.mjs $DebugPort http://127.0.0.1:8157 docs/screenshots
 ```
 
 In the standalone Docker verification, the Render Free image peaked at **99.83 MiB** under a **512 MiB** and **0.1 CPU** cap while running three serial cases and nine concurrent cases. The persistent image peaked at **56.14 MiB** in its case-and-review smoke. These are local deterministic measurements. The persistent smoke replaced the container on the same volume and retrieved its recorded review. Replacing the free container cleared its previous session.
-
-## Publish the standalone repository
-
-Create a new **empty public repository** in your GitHub namespace. Leave generated files unchecked to keep the verified initial commit. From the standalone directory, review the tracked files and the author recorded in that commit before publishing.
-
-```powershell
-Set-Location 'C:\Users\rubee\AI-Agent-Research\LedgerLock-Standalone'
-git status --short
-git log -1 --format=fuller
-git remote add origin https://github.com/YOUR_GITHUB_OWNER/ledgerlock-ai.git
-git remote get-url origin
-git push -u origin main
-```
-
-If `origin` already exists, verify it points to the new repository before pushing. Never direct these commands at the existing LedgerLock repository. Retain [LICENSE](../LICENSE) and [ATTRIBUTION.md](../ATTRIBUTION.md) in the public distribution.

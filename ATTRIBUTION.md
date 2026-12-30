@@ -6,6 +6,10 @@ LedgerLock AI is distributed under the MIT license. The original notice, **Copyr
 - **Upstream base:** Countersign commit `344f45de2a99738c3dab0cd6db9853d211f37303`.
 - **Extraction source:** The LedgerLock development checkout at `bfd16e9`. This is the LedgerLock integration revision from which the standalone distribution was extracted.
 
+## Development history
+
+Mohammad Abdul Rehman developed LedgerLock AI for the Cosmicraft Labs AI Agent Hackathon 2026.
+
 ## Inherited and modified components
 
 | Inherited component | Standalone location and changes |
