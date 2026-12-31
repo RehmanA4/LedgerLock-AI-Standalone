@@ -18,5 +18,7 @@ services:
         sync: false
       - key: LEDGERLOCK_ENABLE_LIVE
         value: "0"
+      - key: LEDGERLOCK_ENABLE_PUBLIC_DEMO
+        value: "0"
       - key: LEDGERLOCK_DB
         value: /var/data/ledgerlock/investigations.sqlite

@@ -89,6 +89,7 @@ main { margin: 0 auto; width: 100%; max-width: 1760px; min-width: 0; padding: 0 
 .heading p { margin: 7px 0 0; color: var(--muted); font-size: .87rem; }
 .controls { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
 .controls label { display: block; margin-bottom: 4px; font-size: .72rem; font-weight: 660; color: var(--muted); }
+.controls .mode-help { flex-basis: 100%; max-width: 52ch; color: var(--muted); font-size: .76rem; line-height: 1.45; }
 select, input[type=search] { color: var(--ink); border: 1px solid #35465e; background: var(--sunken); border-radius: 8px; min-height: 37px; padding: 7px 9px; }
 .controls select { max-width: 230px; width: 100%; font-size: .78rem; }
 .primary {
@@ -306,7 +307,7 @@ dialog::backdrop { background: #060a12b5; }
   .heading { padding-top: 17px; }
   .controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); width: 100%; }
   .controls select { max-width: none; }
-  .controls .primary { grid-column: 1 / -1; }
+  .controls .primary, .controls .mode-help { grid-column: 1 / -1; }
   .overview { grid-template-columns: 32px minmax(0, 1fr); gap: 8px; padding: 10px; }
   .case-emblem { width: 31px; height: 31px; }
   .case-emblem svg { width: 17px; height: 17px; }

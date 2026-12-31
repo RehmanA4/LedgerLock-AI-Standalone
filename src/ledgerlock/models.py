@@ -176,7 +176,7 @@ StopReason = Literal[
     "workflow_complete", "driver_finished", "step_limit", "turn_limit", "tool_call_limit", "model_call_limit",
     "timeout", "driver_error", "rate_limited", "provider_timeout", "provider_unavailable", "provider_auth",
     "model_unavailable", "provider_rejected", "invalid_response", "provider_refusal", "output_limit",
-    "cancelled", "interrupted", "collection_budget", "validation_correction_limit",
+    "cancelled", "interrupted", "collection_budget", "validation_correction_limit", "public_demo_budget",
 ]
 ExecutionMode = Literal["deterministic", "live_ai", "model"]
 

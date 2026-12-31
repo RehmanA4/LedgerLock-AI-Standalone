@@ -54,8 +54,32 @@ See the [investigation guide](docs/INVESTIGATION_GUIDE.md) for a walkthrough, sc
 | --- | --- | --- |
 | Deterministic demo | A reproducible sequence investigates one of the bundled scenarios. | Public. No operator sign-in or model credential required. |
 | Live AI | A configured model adaptively selects the next tool. The server enforces tool permissions, case ownership, request budgets, and deadlines. | Hosted operators sign in over HTTPS at `/operator` using a private invite. The model credential stays on the server. |
+| Public Live AI demo | The same investigator uses predefined synthetic scenarios, two runs per browser session, and a shared daily provider-request budget. | Optional on persistent deployments. Disabled by default. |
 
 NVIDIA Nemotron 3.5 Lightning has been exercised through NVIDIA NIM using the OpenAI-compatible provider adapter. See the [protected live setup](docs/DEPLOYMENT.md#protected-live-ai) for configuration and the authenticated smoke command.
+
+See [public Live AI deployment](docs/DEPLOYMENT.md#public-live-ai-demo-on-render) for the persistent-storage requirements and Render settings.
+
+The [Render Free demo](https://ledgerlock-ai-free.onrender.com) exposes all three deterministic scenarios. Authenticated operators can use Live AI when the host has configured a model provider. Anonymous visitor Live AI remains disabled because Render Free can erase the database that enforces its daily request budget.
+
+### Run Live AI locally
+
+After `uv sync --locked`, use a private PowerShell terminal. Enter the NVIDIA key through the hidden prompt and keep the development server bound to loopback.
+
+```powershell
+$env:LEDGERLOCK_ENABLE_LIVE = '1'
+$env:LEDGERLOCK_ENABLE_PUBLIC_DEMO = '0'
+$env:LEDGERLOCK_PROVIDER_URL = 'https://integrate.api.nvidia.com/v1/'
+$env:LEDGERLOCK_PROVIDER_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b'
+$env:LEDGERLOCK_PROVIDER_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'NVIDIA API key' -AsSecureString)).Password
+$env:LEDGERLOCK_PROVIDER_TIMEOUT_S = '60'
+$env:LEDGERLOCK_RUN_TIMEOUT_S = '300'
+$env:LEDGERLOCK_MAX_OUTPUT_TOKENS = '4096'
+$env:LEDGERLOCK_NVIDIA_REASONING_BUDGET = '1024'
+uv run --locked uvicorn ledgerlock.api:create_app --factory --host 127.0.0.1 --port 8157 --no-proxy-headers
+```
+
+Open the [local dashboard](http://127.0.0.1:8157/), choose **Live AI**, and run one synthetic scenario. Confirm the run shows the model name, successful model responses in the timeline, and a completed case outcome. Stop the server and close the private terminal when finished.
 
 ## Scenario outcomes
 
@@ -74,7 +98,7 @@ A FastAPI service serves the static dashboard and investigation API. SQLite stor
 
 ## Verification
 
-All 70 standalone regression tests passed. The suite covers case workflows, evidence validation, provider tool calling with mocked transport, operator authorization, and deployment configuration. Browser smoke checks passed for all three deterministic scenarios, including graph interactions, evidence inspection, the timeline, review persistence, and mobile layout.
+All 77 standalone regression tests passed. The suite covers case workflows, evidence validation, provider tool calling with mocked transport, operator authorization, public Live AI limits, and deployment configuration. Browser smoke checks passed for all three deterministic scenarios. A local HTTPS browser check also verified public run limits and provider failure handling with a mocked provider.
 
 In a previously reported authenticated hosted run, NVIDIA Nemotron completed an investigation in **74.7 seconds** with **12 evidence records, 6 findings, 2 suppliers, and 1 human verification task**. Local deterministic Docker smoke tests measured peaks of **99.83 MiB** for the Render Free image and **56.14 MiB** for the persistent image. These are individual measurements under the documented test conditions. See the [deployment verification notes](docs/DEPLOYMENT.md#local-render-image-and-browser-verification).
 

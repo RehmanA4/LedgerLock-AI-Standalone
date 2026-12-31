@@ -79,7 +79,7 @@ async function run(key, title, counts) {
   await wait("document.querySelector('#metric-evidence')?.textContent === " + JSON.stringify(String(counts[1])));
   assert.deepEqual(await js("['suppliers','evidence','findings','review'].map(x => Number(document.querySelector('#metric-'+x).textContent))"), counts);
   await includes("#run-mode", "Deterministic demo");
-  await includes("#provider-status", "Live provider unavailable");
+  await includes("#provider-status", "Live AI unavailable for this session");
 }
 try {
   await cdp("Page.enable");
@@ -87,6 +87,8 @@ try {
   await cdp("Emulation.setDeviceMetricsOverride", {width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false});
   await cdp("Page.navigate", {url: appUrl.href});
   await includes("#health", "API connected");
+  await includes("#operator-mode-help", "Live AI requires operator sign-in");
+  assert.ok(await js("!document.querySelector('#operator-mode-help').hidden && document.querySelector('[value=live_ai]').disabled"));
   await run("coordinated", "Potential coordinated beneficiary changes", [2, 12, 6, 1]);
   await wait("document.querySelector('[data-node-id=SYN-UNVERIFIED-4407]')?.dataset.tone === 'error'");
   await snap("network");

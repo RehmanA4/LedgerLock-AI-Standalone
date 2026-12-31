@@ -17,6 +17,7 @@ LIVE_DAILY_STARTS = 6
 PUBLIC_SESSION_LIMIT = 2048
 PUBLIC_CASE_LIMIT = 2048
 PUBLIC_RUN_GRACE_SECONDS = 310
+PUBLIC_DEMO_RUN_LIMIT = 2
 
 
 class NotFound(LookupError):
@@ -47,7 +48,8 @@ class InvestigationStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            if tables - {"demo_sessions", "investigations", "run_admissions", "live_usage"}:
+            if tables - {"demo_sessions", "investigations", "run_admissions", "live_usage",
+                         "public_demo_browsers", "public_demo_requests"}:
                 raise ValueError("use a dedicated LedgerLock database")
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript("""
@@ -70,6 +72,11 @@ class InvestigationStore:
                     CREATE INDEX IF NOT EXISTS admission_owner ON run_admissions(owner_id, created_at);
                     CREATE INDEX IF NOT EXISTS admission_mode ON run_admissions(mode, created_at);
                     CREATE TABLE IF NOT EXISTS live_usage(case_id TEXT PRIMARY KEY, created_at REAL NOT NULL);
+                    CREATE TABLE IF NOT EXISTS public_demo_browsers(
+                        token_hash TEXT PRIMARY KEY, expires_at REAL NOT NULL, runs INTEGER NOT NULL DEFAULT 0
+                    );
+                    CREATE TABLE IF NOT EXISTS public_demo_requests(created_at REAL NOT NULL);
+                    CREATE INDEX IF NOT EXISTS public_demo_request_time ON public_demo_requests(created_at);
                 """)
 
     @contextmanager
@@ -100,14 +107,62 @@ class InvestigationStore:
                              (_digest(token), now().timestamp())).fetchone()
         return row[0] if row else None
 
-    def insert(self, owner: str, case: Investigation) -> Investigation | None:
+    def public_demo_status(self, token: str, budget: int) -> tuple[int | None, bool]:
+        with self._connect() as db:
+            timestamp = now().timestamp()
+            row = db.execute("SELECT runs FROM public_demo_browsers WHERE token_hash=? AND expires_at>?",
+                             (_digest(token), timestamp)).fetchone()
+            exhausted = self._public_demo_requests(db, timestamp) >= budget
+            return (PUBLIC_DEMO_RUN_LIMIT - row[0] if row else None), exhausted
+
+    def open_public_demo_browser(self) -> str:
+        token = secrets.token_urlsafe(32)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM public_demo_browsers WHERE expires_at <= ?", (now().timestamp(),))
+            if db.execute("SELECT count(*) FROM public_demo_browsers").fetchone()[0] >= PUBLIC_SESSION_LIMIT:
+                raise CaseLimit("public Live AI browser session capacity reached")
+            db.execute("INSERT INTO public_demo_browsers(token_hash, expires_at) VALUES (?,?)",
+                       (_digest(token), (now() + SESSION_TTL).timestamp()))
+        return token
+
+    @staticmethod
+    def _public_demo_requests(db: sqlite3.Connection, timestamp: float) -> int:
+        return db.execute("SELECT count(*) FROM public_demo_requests WHERE created_at > ?",
+                          (timestamp - LIVE_WINDOW_SECONDS,)).fetchone()[0]
+
+    def charge_public_demo_request(self, budget: int) -> bool:
+        """Atomically charge each attempted provider call, including retries."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            timestamp = now().timestamp()
+            if self._public_demo_requests(db, timestamp) >= budget:
+                return False
+            db.execute("INSERT INTO public_demo_requests VALUES (?)", (timestamp,))
+        return True
+
+    def insert(self, owner: str, case: Investigation, *,
+               public_demo: tuple[str, int] | None = None) -> Investigation | None:
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            mode = "public_live_ai" if public_demo else case.run.mode
             if self.production:
                 timestamp = now().timestamp()
-                existing = self._admit(db, owner, case, timestamp)
+                if public_demo:
+                    token, budget = public_demo
+                    row = db.execute("SELECT runs FROM public_demo_browsers WHERE token_hash=? AND expires_at>?",
+                                     (_digest(token), timestamp)).fetchone()
+                    if row is None:
+                        raise Conflict("public Live AI browser session expired. Reload the dashboard")
+                existing = self._admit(db, owner, case, mode, timestamp)
                 if existing is not None:
                     return existing
+                if public_demo:
+                    if row[0] >= PUBLIC_DEMO_RUN_LIMIT:
+                        raise CaseLimit("public Live AI browser allowance exhausted")
+                    if self._public_demo_requests(db, timestamp) >= budget:
+                        raise CaseLimit("public Live AI daily provider request budget exhausted")
+                    db.execute("UPDATE public_demo_browsers SET runs=runs+1 WHERE token_hash=?", (_digest(token),))
                 if db.execute("SELECT count(*) FROM investigations").fetchone()[0] >= PUBLIC_CASE_LIMIT:
                     raise CaseLimit("demo case capacity reached")
             count = db.execute("SELECT count(*) FROM investigations WHERE owner_id=?", (owner,)).fetchone()[0]
@@ -117,8 +172,8 @@ class InvestigationStore:
                        (case.id, owner, case.status, case.model_dump_json()))
             if self.production:
                 db.execute("INSERT INTO run_admissions VALUES (?,?,?,?,?)",
-                           (case.id, owner, case.scenario, case.run.mode, timestamp))
-                if case.run.mode == "live_ai":
+                           (case.id, owner, case.scenario, mode, timestamp))
+                if mode == "live_ai":
                     db.execute("INSERT INTO live_usage VALUES (?,?)", (case.id, timestamp))
         return None
 
@@ -128,8 +183,11 @@ class InvestigationStore:
         db.execute("DELETE FROM investigations WHERE owner_id IN (SELECT id FROM demo_sessions WHERE expires_at <= ?)", (expiry,))
         db.execute("DELETE FROM demo_sessions WHERE expires_at <= ?", (expiry,))
         db.execute("DELETE FROM live_usage WHERE created_at <= ?", (timestamp - LIVE_WINDOW_SECONDS,))
+        db.execute("DELETE FROM public_demo_requests WHERE created_at <= ?", (timestamp - LIVE_WINDOW_SECONDS,))
+        db.execute("DELETE FROM public_demo_browsers WHERE expires_at <= ?", (timestamp,))
 
-    def _admit(self, db: sqlite3.Connection, owner: str, case: Investigation, timestamp: float) -> Investigation | None:
+    def _admit(self, db: sqlite3.Connection, owner: str, case: Investigation, mode: str,
+               timestamp: float) -> Investigation | None:
         self._purge(db, timestamp)
         row = db.execute("""
             SELECT a.case_id, a.scenario, a.mode, i.status
@@ -137,21 +195,21 @@ class InvestigationStore:
             WHERE a.owner_id=? AND ((a.scenario=? AND a.mode=? AND a.created_at > ?)
                                   OR (i.status='running' AND a.created_at > ?))
             ORDER BY (i.status='running') DESC, a.created_at DESC LIMIT 1
-        """, (owner, case.scenario, case.run.mode, timestamp - 15, timestamp - PUBLIC_RUN_GRACE_SECONDS)).fetchone()
+        """, (owner, case.scenario, mode, timestamp - 15, timestamp - PUBLIC_RUN_GRACE_SECONDS)).fetchone()
         if row:
-            case_id, scenario, mode, status = row
-            if scenario == case.scenario and mode == case.run.mode:
+            case_id, scenario, existing_mode, status = row
+            if scenario == case.scenario and existing_mode == mode:
                 return self._get(db, owner, case_id)
             if status == "running":
                 raise Conflict("another investigation is running for this session")
-        if case.run.mode == "live_ai":
+        if mode in {"live_ai", "public_live_ai"}:
             running = db.execute("""
                 SELECT 1 FROM run_admissions AS a JOIN investigations AS i ON i.id=a.case_id
-                WHERE a.mode='live_ai' AND a.created_at > ? AND i.status='running' LIMIT 1
+                WHERE a.mode IN ('live_ai','public_live_ai') AND a.created_at > ? AND i.status='running' LIMIT 1
             """, (timestamp - PUBLIC_RUN_GRACE_SECONDS,)).fetchone()
             if running:
                 raise CaseLimit("another live investigation is running")
-            if db.execute("SELECT count(*) FROM live_usage").fetchone()[0] >= LIVE_DAILY_STARTS:
+            if mode == "live_ai" and db.execute("SELECT count(*) FROM live_usage").fetchone()[0] >= LIVE_DAILY_STARTS:
                 raise CaseLimit("daily live investigation allowance reached")
         return None
 

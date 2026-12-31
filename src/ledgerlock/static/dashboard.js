@@ -11,7 +11,8 @@ const views = {
 };
 const statuses = {running: "In progress", completed: "Complete", needs_review: "Review required",
   reviewed: "Review recorded", incomplete: "Incomplete"};
-const modes = {deterministic: "Deterministic demo", live_ai: "Live AI", model: "Model test"};
+const modes = {deterministic: "Deterministic demo", live_ai: "Live AI",
+  public_live_ai: "Public Live AI demo", model: "Model test"};
 const outcomes = {potential_coordination: "Potential coordinated beneficiary changes",
   documented_arrangement: "Documented shared beneficiary", inconclusive: "Beneficiary change inconclusive"};
 const sourceIcons = {supplier: "supplier", invoice: "evidence", transaction: "history", communication: "message",
@@ -37,7 +38,7 @@ const state = {
   token: /^[A-Za-z0-9_-]{43}$/.test(saved.token ?? "") ? saved.token : null,
   expires: Number(saved.expires) || 0,
   recent: Array.isArray(saved.recent) ? saved.recent.filter(item => caseId.test(item?.id ?? "")) : [],
-  id: null, run: null, scenario: null, scenarios: {}, available: false,
+  id: null, run: null, scenario: null, scenarios: {}, available: false, publicDemo: null,
   evidence: [], findings: [], tasks: [], events: [], graph: {nodes: [], edges: []},
   after: 0, version: 0, pending: false, starting: false, view: "graph", selection: null,
 };
@@ -114,6 +115,22 @@ async function session() {
   state.expires = Date.now() + result.expires_in_seconds * 1000;
   state.recent = [];
   remember();
+}
+
+function applyCapabilities(capabilities) {
+  state.available = capabilities.live_ai === true;
+  state.publicDemo = capabilities.public_demo ?? null;
+  const selector = $("mode");
+  selector.querySelector('[value="live_ai"]').disabled = !state.available;
+  const option = selector.querySelector('[value="public_live_ai"]');
+  option.hidden = !state.publicDemo;
+  option.disabled = !state.publicDemo || state.publicDemo.remaining === 0 || state.publicDemo.daily_budget_exhausted;
+}
+
+async function refreshPublicDemo() {
+  try {
+    applyCapabilities(await request("/api/capabilities", {authenticated: false}));
+  } catch { /* retain the last known usage; the server still enforces admission */ }
 }
 
 function resetCase(id = null, scenario = null) {
@@ -577,9 +594,16 @@ function renderOverview() {
   $("run-status").dataset.tone = toneForStatus(status);
   $("run-mode").textContent = run ? [modes[run.run.mode], run.run.model, elapsed(run.run.duration_ms)].filter(Boolean).join(" · ")
     : modes[$("mode").value];
-  $("provider-status").textContent = state.available ? "Live provider configured" : "Live provider unavailable";
+  $("operator-mode-help").hidden = state.available;
+  $("provider-status").textContent = state.available || state.publicDemo ? "Live provider configured" : "Live AI unavailable for this session";
+  const usage = $("public-demo-usage");
+  usage.hidden = !state.publicDemo;
+  usage.textContent = state.publicDemo
+    ? `Public demo: ${state.publicDemo.remaining} of ${state.publicDemo.limit} runs left${state.publicDemo.daily_budget_exhausted ? " · Daily request budget reached" : ""}`
+    : "";
   const pending = state.tasks.filter(task => task.status === "pending").length;
-  $("start-run").disabled = state.starting || $("scenario").disabled || status === "running";
+  $("start-run").disabled = state.starting || $("scenario").disabled || status === "running"
+    || $("mode").selectedOptions[0]?.disabled === true;
   $("start-run").lastElementChild.textContent = state.starting && !run ? "Starting…" : "Run investigation";
   $("metric-suppliers").textContent = run ? state.graph.nodes.filter(node => node.kind === "supplier").length : "—";
   $("metric-evidence").textContent = run ? state.evidence.length : "—";
@@ -624,6 +648,7 @@ $("start-form").addEventListener("submit", async event => {
     if (version !== state.version) return;
     Object.assign(state, {id: run.id, run});
     recordCase(run);
+    if (mode === "public_live_ai") await refreshPublicDemo();
     render();
     await follow(version);
   } catch (error) {
@@ -633,6 +658,7 @@ $("start-form").addEventListener("submit", async event => {
       showMessage(error.message);
     }
   } finally {
+    if (mode === "public_live_ai") await refreshPublicDemo();
     state.starting = false;
     render();
   }
@@ -667,8 +693,7 @@ try {
     option.value = scenario.id;
     $("scenario").append(option);
   }
-  state.available = capabilities.live_ai === true;
-  $("mode").querySelector('[value="live_ai"]').disabled = !state.available;
+  applyCapabilities(capabilities);
   $("scenario").disabled = !scenarios.length;
   $("health").textContent = "API connected";
   if (state.token && Date.now() < state.expires && state.recent.some(item => item.id === saved.selected)) {

@@ -53,6 +53,32 @@ uv run --locked python -c 'import hashlib,secrets; code=secrets.token_urlsafe(32
 
 Store the digest as `LEDGERLOCK_OPERATOR_CODE_SHA256` and then set `LEDGERLOCK_ENABLE_LIVE=1`. Share the private invite only with authorized operators. Operators sign in at `/operator` over HTTPS and then open the dashboard. Live execution requires both the operator cookie and an owned case session. Provider usage is subject to your account terms. [NVIDIA NIM API](https://docs.api.nvidia.com/nim/reference/llm-apis)
 
+## Public Live AI demo on Render
+
+Public Live AI is off by default. It requires the production Docker target and a persistent disk so the rolling request budget survives redeploys and restarts. The Render Free entry point refuses to start with public Live AI enabled because replacing its ephemeral database would reset the budget. Keep `LEDGERLOCK_ENABLE_PUBLIC_DEMO=0` on the Free service. The deterministic demo and optional protected operator mode still work there.
+
+1. When a paid deployment has been approved, use a single Render Docker web service with a disk mounted at `/var/data`. The [persistent Blueprint](../deploy/render-persistent.yaml) defines these resources and uses `/readyz` as its health path. Keep the image's default startup command.
+2. In the service's **Environment** tab, configure the following. Put the provider credential in Render's secret settings and keep it out of the Blueprint. Leave the existing operator flag and digest as configured. Public access uses a separate flag and does not require operator credentials.
+
+   | Variable | Value |
+   | --- | --- |
+   | `LEDGERLOCK_BUILD_TARGET` | `production` |
+   | `LEDGERLOCK_DB` | `/var/data/ledgerlock/investigations.sqlite` |
+   | `LEDGERLOCK_ALLOWED_HOSTS` | Exact deployed hostname, for example `ledgerlock-ai-persistent.onrender.com`. Use the actual assigned hostname with no scheme or port. |
+   | `LEDGERLOCK_ENABLE_PUBLIC_DEMO` | `1` |
+   | `LEDGERLOCK_PUBLIC_DEMO_DAILY_REQUEST_BUDGET` | `120` provider attempts per rolling 24 hours across public browsers. Accepted range is 1–1,000. |
+   | `LEDGERLOCK_PROVIDER_URL` | `https://integrate.api.nvidia.com/v1/` |
+   | `LEDGERLOCK_PROVIDER_MODEL` | `nvidia/nemotron-3.5-lightning-30b-a3b` |
+   | `LEDGERLOCK_PROVIDER_API_KEY` | NVIDIA credential supplied privately |
+   | `LEDGERLOCK_PROVIDER_TIMEOUT_S`, `LEDGERLOCK_RUN_TIMEOUT_S` | `60`, `300` |
+   | `LEDGERLOCK_MAX_OUTPUT_TOKENS`, `LEDGERLOCK_NVIDIA_REASONING_BUDGET` | `4096`, `1024` |
+   | `LEDGERLOCK_MAX_RETRIES`, `LEDGERLOCK_MAX_MODEL_CALLS`, `LEDGERLOCK_MAX_STEPS`, `LEDGERLOCK_MAX_TOOL_CALLS` | `1`, `24`, `28`, `36` |
+
+3. Use **Save, rebuild, and deploy** for the first deploy of code containing this feature or if changing the Docker build target. For later runtime-only settings, use **Save and deploy**. The Blueprint keeps the public flag at `0`, so check the service setting after any Blueprint sync. [Render environment settings](https://render.com/docs/configure-environment-variables)
+4. Confirm `GET /readyz` returns `{"status":"ready"}`. Open the HTTPS dashboard in a fresh browser session. Choose **Public Live AI demo** and run a synthetic scenario. Verify the timeline shows live model requests and the allowance goes from two to one. Run a second scenario and confirm the selector disables the option at zero. The protected **Live AI** mode still requires operator sign-in.
+
+Each admitted public investigation uses one of the browser's two runs, including cases that end with a provider failure. Duplicate submissions return the existing case without consuming a second run. Every outbound model attempt, including retries, consumes one global request. The global budget does not include protected operator requests, which retain their existing quotas. The live execution slot is shared with protected operators, and the public demo is subject to provider account terms. To turn it off, set `LEDGERLOCK_ENABLE_PUBLIC_DEMO=0` and redeploy.
+
 ## Local Render image and browser verification
 
 ```powershell

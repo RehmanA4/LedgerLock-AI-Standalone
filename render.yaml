@@ -10,3 +10,5 @@ services:
         value: render-free
       - key: LEDGERLOCK_ENABLE_LIVE
         value: "0"
+      - key: LEDGERLOCK_ENABLE_PUBLIC_DEMO
+        value: "0"

@@ -362,7 +362,9 @@ class Investigator:
         case.graph = build_graph(case)
         if not self._complete(case, tools):
             case.status, case.disposition = "incomplete", "inconclusive"
-            case.summary = "Investigation ended before the evidence checks and required records were complete."
+            case.summary = ("The public Live AI daily request budget was reached. Collected evidence is available for review."
+                            if stop == "public_demo_budget" else
+                            "Investigation ended before the evidence checks and required records were complete.")
             return
         if any(item.code == "potential_coordination" for item in case.findings):
             case.status, case.disposition = "needs_review", "potential_coordination"

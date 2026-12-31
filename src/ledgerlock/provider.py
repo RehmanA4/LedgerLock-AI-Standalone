@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from time import perf_counter
 from typing import Annotated
 
@@ -190,8 +190,10 @@ def _compact_tool_history(messages: list[dict]) -> list[dict]:
 class LiveProvider(OpenAICompatProvider):
     """One instance per investigation. Count each dispatched attempt before making it."""
 
-    def __init__(self, settings: LiveSettings, *, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(self, settings: LiveSettings, *, transport: httpx.AsyncBaseTransport | None = None,
+                 charge_request: Callable[[], Awaitable[bool]] | None = None):
         self.settings = settings
+        self.charge_request = charge_request
         self.report: Callable[..., None] | None = None
         self.requests = 0
         self.responses = 0
@@ -229,6 +231,8 @@ class LiveProvider(OpenAICompatProvider):
         for retry in range(self.settings.retries + 1):
             if self.requests >= self.request_ceiling:
                 raise ProviderFailure("model_call_limit")
+            if self.charge_request is not None and not await self.charge_request():
+                raise ProviderFailure("public_demo_budget")
             self.requests += 1
             attempt = self.requests
             self._report("model_request_started", "started", attempt=attempt)

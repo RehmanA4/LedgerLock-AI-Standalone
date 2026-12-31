@@ -25,9 +25,9 @@ from .models import (
     ScenarioId, ScenarioInfo, StrictModel, VerificationTask, now,
 )
 from .provider import ConfigurationError, LiveProvider, LiveSettings
-from .production import OPERATOR_COOKIE, OPERATOR_TTL, ProductionBoundary, PublicControls
+from .production import OPERATOR_COOKIE, OPERATOR_TTL, PUBLIC_DEMO_COOKIE, ProductionBoundary, PublicControls
 from .scenarios import SCENARIOS
-from .store import RECOVERY_GRACE, CaseLimit, Conflict, InvestigationStore, NotFound, SessionGrant
+from .store import PUBLIC_DEMO_RUN_LIMIT, RECOVERY_GRACE, CaseLimit, Conflict, InvestigationStore, NotFound, SessionGrant
 
 Id = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -89,7 +89,13 @@ class DemoHTTPBoundary:
 
 class StartRequest(StrictModel):
     scenario: ScenarioId
-    mode: Literal["deterministic", "live_ai"] = "deterministic"
+    mode: Literal["deterministic", "live_ai", "public_live_ai"] = "deterministic"
+
+
+class PublicDemoAvailability(StrictModel):
+    remaining: int
+    limit: int = PUBLIC_DEMO_RUN_LIMIT
+    daily_budget_exhausted: bool
 
 
 class ReviewRequest(StrictModel):
@@ -174,6 +180,10 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             return public.live_enabled and public.is_operator(request.cookies.get(OPERATOR_COOKIE, ""))
         return os.environ.get("LEDGERLOCK_ENABLE_LIVE") == "1" and _loopback(request)
 
+    def public_demo_token(request: Request) -> str:
+        token = request.cookies.get(PUBLIC_DEMO_COOKIE, "")
+        return token if TOKEN.fullmatch(token) else ""
+
     @app.get("/healthz", include_in_schema=False)
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -233,14 +243,34 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         })
 
     @app.get("/api/capabilities")
-    def capabilities(request: Request) -> dict[str, bool]:
-        if not live_allowed(request):
+    def capabilities(request: Request, response: Response) -> dict[str, bool | PublicDemoAvailability]:
+        operator_live = live_allowed(request)
+        public_demo = public is not None and public.public_demo_enabled
+        if not operator_live and not public_demo:
             return {"live_ai": False}
         try:
             LiveSettings.from_env()
         except ConfigurationError:
             return {"live_ai": False}
-        return {"live_ai": True}
+        result: dict[str, bool | PublicDemoAvailability] = {"live_ai": operator_live}
+        if public is not None and public_demo:
+            remaining, exhausted = store.public_demo_status(public_demo_token(request), public.public_demo_budget)
+            if remaining is None and not exhausted:
+                peer = request.client.host if request.client else "unknown"
+                if not (public.allow("public_demo_browsers", "all", 60)
+                        and public.allow("public_demo_browser_peer", peer, 20)):
+                    return result
+                try:
+                    token = store.open_public_demo_browser()
+                except CaseLimit:
+                    return result
+                response.set_cookie(PUBLIC_DEMO_COOKIE, token, secure=True, httponly=True, samesite="strict")
+                remaining = PUBLIC_DEMO_RUN_LIMIT
+            result["public_demo"] = PublicDemoAvailability(
+                remaining=PUBLIC_DEMO_RUN_LIMIT if remaining is None else remaining,
+                daily_budget_exhausted=exhausted,
+            )
+        return result
 
     @app.get("/api/scenarios", response_model=list[ScenarioInfo])
     def scenarios() -> list[ScenarioInfo]:
@@ -275,10 +305,22 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                     session: str = Depends(owner)) -> CaseStatus:
         nonlocal active_live
         provider = None
+        demo_admission = None
         if public and not (public.allow("starts_global", "all", 90) and public.allow("starts", session, 8)):
             raise HTTPException(429, "investigation start rate exceeded", headers={"Retry-After": "60"})
-        if body.mode == "live_ai":
-            if not live_allowed(request):
+        if body.mode in {"live_ai", "public_live_ai"}:
+            if body.mode == "public_live_ai":
+                if not public or not public.public_demo_enabled:
+                    raise HTTPException(403, "public Live AI is disabled")
+                token = public_demo_token(request)
+                if not token:
+                    raise HTTPException(403, "open the dashboard to initialize a public Live AI browser session")
+                peer = request.client.host if request.client else "unknown"
+                if not (public.allow("public_demo_starts", "all", 12)
+                        and public.allow("public_demo_peer", peer, 4)):
+                    raise CaseLimit("public Live AI start rate exceeded")
+                demo_admission = (token, public.public_demo_budget)
+            elif not live_allowed(request):
                 raise HTTPException(403, "live AI is disabled for this request")
             if not public and active_live and active_live.run.deadline_at and now() < active_live.run.deadline_at + RECOVERY_GRACE:
                 raise HTTPException(429, "another live investigation is running")
@@ -293,13 +335,21 @@ def create_app(db_path: Path | None = None) -> FastAPI:
                                                            "steps": min(28, settings.steps),
                                                            "tool_calls": min(36, settings.tool_calls),
                                                            "retries": min(1, settings.retries)})
-                provider = LiveProvider(settings)
+                if demo_admission is not None:
+                    budget = demo_admission[1]
+
+                    async def charge_request() -> bool:
+                        return await asyncio.to_thread(store.charge_public_demo_request, budget)
+
+                    provider = LiveProvider(settings, charge_request=charge_request)
+                else:
+                    provider = LiveProvider(settings)
             except ConfigurationError:
                 raise HTTPException(503, "live AI provider configuration is unavailable") from None
         investigator = Investigator(SCENARIOS[body.scenario], provider=provider)
         case = investigator.new_case()
         try:
-            existing = store.insert(session, case)
+            existing = store.insert(session, case, public_demo=demo_admission)
         except Exception:
             if provider:
                 await provider.client.close()

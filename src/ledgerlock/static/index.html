@@ -33,8 +33,9 @@
       <div><h1>Fraud investigations</h1><p>Autonomous Financial Fraud Network Investigator</p></div>
       <form id="start-form" class="controls">
         <div><label for="scenario">Synthetic scenario</label><select id="scenario" required disabled><option>Loading scenarios…</option></select></div>
-        <div><label for="mode">Execution mode</label><select id="mode" aria-describedby="provider-status"><option value="deterministic">Deterministic demo</option><option value="live_ai" disabled>Live AI</option></select></div>
+        <div><label for="mode">Execution mode</label><select id="mode" aria-describedby="operator-mode-help provider-status public-demo-usage"><option value="deterministic">Deterministic demo</option><option value="live_ai" disabled>Live AI</option><option value="public_live_ai" hidden disabled>Public Live AI demo</option></select></div>
         <button id="start-run" class="primary" type="submit" disabled><svg aria-hidden="true"><use href="/assets/icons.svg#play"/></svg><span>Run investigation</span></button>
+        <small id="operator-mode-help" class="mode-help">Live AI requires operator sign-in and a configured model provider. All three synthetic scenarios are available in Deterministic demo without signing in.</small>
       </form>
     </header>
     <p id="message" class="message" role="alert" hidden></p>
@@ -49,6 +50,7 @@
         <span id="run-status" class="pill">Awaiting a run</span>
         <span id="run-mode" class="mode-label">Deterministic demo</span>
         <span id="provider-status" class="muted">Checking provider…</span>
+        <span id="public-demo-usage" class="muted" hidden></span>
       </div>
     </section>
     <section class="metrics" aria-label="Investigation totals">

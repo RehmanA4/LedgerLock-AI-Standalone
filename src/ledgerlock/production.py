@@ -14,6 +14,7 @@ from starlette.responses import JSONResponse
 
 OPERATOR_COOKIE = "__Host-ledgerlock-operator"
 OPERATOR_TTL = 3600
+PUBLIC_DEMO_COOKIE = "__Host-ledgerlock-public-demo"
 HOST = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
 LOGGER = logging.getLogger(__name__)
 
@@ -27,6 +28,13 @@ class PublicControls:
         self.operator_digest = os.environ.get("LEDGERLOCK_OPERATOR_CODE_SHA256", "")
         if self.live_enabled and not re.fullmatch(r"[0-9a-f]{64}", self.operator_digest):
             raise ValueError("Public live AI requires LEDGERLOCK_OPERATOR_CODE_SHA256")
+        self.public_demo_enabled = os.environ.get("LEDGERLOCK_ENABLE_PUBLIC_DEMO") == "1"
+        self.public_demo_budget = 0
+        if self.public_demo_enabled:
+            budget = os.environ.get("LEDGERLOCK_PUBLIC_DEMO_DAILY_REQUEST_BUDGET", "120")
+            if not re.fullmatch(r"[1-9][0-9]{0,3}", budget) or int(budget) > 1000:
+                raise ValueError("Set LEDGERLOCK_PUBLIC_DEMO_DAILY_REQUEST_BUDGET to an integer from 1 to 1000")
+            self.public_demo_budget = int(budget)
         self.operators: dict[str, float] = {}
         self.minute = -1
         self.counts: dict[tuple[str, str], int] = {}

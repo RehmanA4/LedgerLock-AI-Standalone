@@ -34,6 +34,8 @@ def _prepare_volume() -> None:
 
 
 def _prepare_ephemeral(*platform_hosts: str) -> None:
+    if os.environ.get("LEDGERLOCK_ENABLE_PUBLIC_DEMO") == "1":
+        raise RuntimeError("Public Live AI requires persistent storage for its daily request budget")
     if not hasattr(os, "geteuid") or os.geteuid() != 1000 or os.environ.get("LEDGERLOCK_CONTAINER_BOOTSTRAP") == "1":
         raise RuntimeError("Ephemeral demo mode requires a non-root demo image")
     os.environ["LEDGERLOCK_DB"] = str(EPHEMERAL_DB)
