@@ -2,7 +2,7 @@
 
 ## Render Free demo
 
-The root [Blueprint](../render.yaml) creates one Free Docker web service, uses `/readyz`, disables automatic redeploy, and declares no disk or additional resource. Render sets `PORT` and terminates HTTPS. The image binds in the container and uses the exact `RENDER_EXTERNAL_HOSTNAME` as its default trusted host. [Render Free restrictions](https://render.com/docs/free)
+The root [Blueprint](../render.yaml) creates one Free Docker web service, uses `/readyz`, disables automatic redeploy, and declares no disk or additional resource. Render sets `PORT` and terminates HTTPS. The image binds in the container and uses the exact `RENDER_EXTERNAL_HOSTNAME` as its default trusted host. The protected operator flag, `LEDGERLOCK_ENABLE_LIVE`, is managed in the service's Environment settings. For a new Blueprint, enter `0` unless you have configured operator access. Subsequent Blueprint syncs ignore this flag. [Render Free restrictions](https://render.com/docs/free) · [Render Blueprint environment variables](https://render.com/docs/blueprint-spec#prompting-for-secret-values)
 
 1. Connect a repository containing this project to the [Render Dashboard](https://dashboard.render.com/) and create a Blueprint from `render.yaml`. On the review screen, verify the plan is **Free** and only one web service is proposed.
 2. If configuring it manually, select **Docker**, **Free**, and the repository's `main` branch. Set `LEDGERLOCK_BUILD_TARGET=render-free` and `LEDGERLOCK_ENABLE_LIVE=0`, leave the Docker command and disk unset, set `/readyz` as the health path, and turn automatic deploys off. Add `LEDGERLOCK_ALLOWED_HOSTS` only for an exact hostname override, including any custom domain used for health checks.
@@ -52,6 +52,8 @@ uv run --locked python -c 'import hashlib,secrets; code=secrets.token_urlsafe(32
 ```
 
 Store the digest as `LEDGERLOCK_OPERATOR_CODE_SHA256` and then set `LEDGERLOCK_ENABLE_LIVE=1`. Share the private invite only with authorized operators. Operators sign in at `/operator` over HTTPS and then open the dashboard. Live execution requires both the operator cookie and an owned case session. Provider usage is subject to your account terms. [NVIDIA NIM API](https://docs.api.nvidia.com/nim/reference/llm-apis)
+
+If the existing Render Free service returns 404 at `/operator`, verify its provider and operator secrets remain configured. In **Environment**, set `LEDGERLOCK_ENABLE_LIVE=1`, keep `LEDGERLOCK_ENABLE_PUBLIC_DEMO=0`, and select **Save and deploy**. After `/readyz` returns ready, open `/operator` and sign in privately. The signed-in browser should receive `{"live_ai":true}` from `/api/capabilities`. [Render environment settings](https://render.com/docs/configure-environment-variables)
 
 ## Public Live AI demo on Render
 

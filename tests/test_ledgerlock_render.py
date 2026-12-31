@@ -32,7 +32,9 @@ def test_render_free_uses_only_exact_render_hostname_and_ephemeral_sqlite(monkey
 def test_default_render_blueprint_only_selects_free_compute():
     public = (ROOT / "render.yaml").read_text(encoding="utf-8")
     assert "plan: free" in public and "runtime: docker" in public
-    assert "value: render-free" in public and 'value: "0"' in public
+    assert "value: render-free" in public
+    assert "- key: LEDGERLOCK_ENABLE_LIVE\n        sync: false" in public
+    assert '- key: LEDGERLOCK_ENABLE_PUBLIC_DEMO\n        value: "0"' in public
     assert "healthCheckPath: /readyz" in public
     assert "    disk:" not in public and "databases:" not in public
     persistent = (ROOT / "deploy/render-persistent.yaml").read_text(encoding="utf-8")

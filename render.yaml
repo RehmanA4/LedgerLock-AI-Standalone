@@ -9,6 +9,6 @@ services:
       - key: LEDGERLOCK_BUILD_TARGET
         value: render-free
       - key: LEDGERLOCK_ENABLE_LIVE
-        value: "0"
+        sync: false
       - key: LEDGERLOCK_ENABLE_PUBLIC_DEMO
         value: "0"
